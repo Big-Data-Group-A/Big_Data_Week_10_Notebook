@@ -1,164 +1,90 @@
-# Week 10 Lab — Machine Learning & Dashboards
+# Week 12 Lab — Big Data Tools: SQL · APIs · PySpark
 
-**AUCA · Introduction to Big Data Analytics**
-Instructor: Prince Ishimwe · Prince.ishimwe@auca.ac.rw
-Total: 35 marks (+3 bonus) · Due: end of Week 10
+**Name:** Munezero Olivier Douglas
+**Program:** Software Engineering, AUCA (Adventist University of Central Africa), 
 
-Train · Evaluate · Predict · Publish
+This notebook (`Week12_Munezero OLivier(29647).py`) shows the same analysis done with three tools: **SQL**, **web APIs / JSON**, and **PySpark**. The data is a mobile-money transaction table for Rwanda.
 
----
-
-## 📁 What's in this repo
+# Files
 
 | File | Purpose |
-|------|---------|
-| `Lab 5.pdf` | The lab instructions (all exercises, marking scheme, checklist) |
-| `week10_students.csv` | The dataset: 150 clean students (use this one) |
-| `week10_students.xlsx` | Same dataset in Excel format |
-| `README.md` | This guide |
+|---|---|
+| `Week12_Munezero Olivier.py` | The lab notebook (Parts 1–5) |
+| `week12_transactions.csv` | Transaction data (2,000 rows). The notebook reads the CSV; the same data was supplied as `.xlsx`, so export it to CSV with the same name if needed |
+| `week12_api_sample.json` | Offline fallback for the Open-Meteo weather call |
+| `momo.db` | SQLite database created by the notebook (not submitted) |
 
-**Dataset columns:** `student_id`, `name`, `gender`, `program`, `district`, `attendance_pct`, `quiz_avg`, `assignments_avg`, `score` (the target).
+# Dataset columns (`week12_transactions`)
 
-> Load it with `df = pd.read_csv("week10_students.csv")` and keep the file next to your notebook.
-> (If you prefer Excel, `pd.read_excel("week10_students.xlsx")` works too.)
+| Column | Meaning |
+|---|---|
+| `txn_id` | Unique transaction ID (T00001) |
+| `date` | Transaction date (Excel serial number in the `.xlsx`; 30 distinct days) |
+| `hour` | Hour of day, 0–23 |
+| `district` | District where the transaction happened (Gasabo, Muhanga, Huye, …) |
+| `txn_type` | `send`, `receive`, `paybill`, or `airtime` |
+| `amount_rwf` | Amount in Rwandan francs |
+| `flagged` | 1 = flagged as suspicious, 0 = normal |
 
----
+# How to run
 
-## 🧪 What you need to do (summary)
+1. Put the notebook, `week12_transactions.csv` and `week12_api_sample.json` in one folder (or upload them to Google Colab).
+2. Run the first code cell (`pip install pyspark`). It takes 2–3 minutes on Colab and can be skipped if PySpark is already installed.
+3. Choose **Runtime → Run all** (Colab) or **Run All** (Jupyter).
+4. Part 2.2 calls the live Open-Meteo API. If you are offline, it automatically falls back to `week12_api_sample.json`.
 
-Read `Lab 5.pdf` for the full details. In short:
+Requirements: Python 3.9+, `pandas`, `pyspark`. `sqlite3`, `json` and `urllib` are in the standard library.
+
+## What each part covers
 
 | Part | Topic | Marks |
-|------|-------|-------|
-| 1 | Explore & split (`test_size=0.25, random_state=42` → 112 train / 38 test) | 5 |
-| 2 | Linear regression: coefficients, MAE/R² on the **test** set, predict new students | 10 |
-| 3 | Logistic regression: pass/fail, the accuracy trap and confusion matrix | 8 |
-| 4 | Feature engineering: compare R² of 3 models | 5 |
-| 5 | Plotly dashboard: 3 charts + save `class_dashboard.html` | 7 |
-| Bonus | Box plot by program + two sentences | +3 |
-| 6 | Model card (required, checked for completion) | — |
+|---|---|---|
+| 1 | SQL with Python (SQLite): SELECT/WHERE/ORDER BY, GROUP BY, busiest hour (SQL vs Pandas) | 12 |
+| 2 | APIs & JSON: parse JSON by hand, call Open-Meteo, analyse the result in Pandas | 10 |
+| 3 | PySpark: load, filter, groupBy, and compare with the SQL results | 10 |
+| Bonus | `spark.sql()` running the same SQL query on Spark | +3 |
+| 4 | Choose Your Weapon: pick SQL, Pandas, Spark or API for four scenarios | 3 |
+| 5 | Final-project proposal | — |
 
-Use `test_size=0.25, random_state=42` in **every** split so your numbers match the checkpoints.
-Colab has everything pre-installed. On Anaconda, run `pip install plotly` if the import fails.
+# Results to check against (checkpoints)
 
----
+| Check | Expected result |
+|---|---|
+| Rows loaded | 2,000 |
+| Flagged transactions | 11 |
+| Transactions above 100,000 RWF | 451 |
+| Transaction type moving the most money | `send`, about 62.0M RWF |
+| Leading district | Muhanga, about 21.1M RWF |
+| Busiest hour | Hour 20, with 185 transactions |
+| Open-Meteo forecast | 24 hourly temperature values for Kigali |
 
-## 📦 What you must submit
+All of these were verified against the supplied spreadsheet. SQL, Pandas and Spark all give the same answers.
 
-Put these four things in your submission folder:
+# Totals by transaction type (RWF)
 
-1. **Completed notebook**, named `Week10_YourName.ipynb`
-2. **`class_dashboard.html`** and a **screenshot of it open in your browser** (e.g. `dashboard_screenshot.png`)
-3. **Model card** (purpose, data & features, performance in plain language, risks), as `model_card.md` or inside the notebook
-4. **Screenshots** of your key outputs (e.g. checkpoints, confusion matrix)
+| Type | Total |
+|---|---|
+| send | 62,049,000 |
+| paybill | 29,970,000 |
+| receive | 27,024,000 |
+| airtime | 833,000 |
 
-Your folder should look like this:
+# Key findings
 
-```
-submissions/
-└── YourName/
-    ├── Week10_YourName.ipynb
-    ├── class_dashboard.html
-    ├── dashboard_screenshot.png
-    ├── model_card.md
-    └── screenshots/
-        ├── 01_split_sizes.png
-        └── ...
-```
+- **`send` dominates the money:** about 62.0M RWF, roughly twice the next type.
+- **Flagged transactions are rare and distinctive:** 11 of 2,000 (0.55%). All 11 are `send` transactions of 127,000–134,000 RWF, against an average of about 59,600 RWF for normal ones.
+- **Evening peak:** hours 17–20 are the busiest. Hour 20 has the most transactions (185).
 
----
+# Tools compared
 
-## 🚀 How to submit (branch only, NO Pull Request)
+| Tool | Best when |
+|---|---|
+| SQL | Data already sits in a database and you need filtering or aggregation where it lives |
+| Pandas | Data fits in memory and you need analysis, charts or modelling |
+| PySpark | Data is too large for one machine and must be spread across a cluster |
+| API | You need fresh data on every run without handling files |
 
-You submit by **pushing your own branch** to this repository.
-**Do NOT open a Pull Request.** Do NOT push to `main`. Your branch *is* your submission.
+# Notes
 
-### Before you start
-
-- You need a GitHub account and [Git installed](https://git-scm.com/downloads).
-- You must have **write access** to this repo. If `git push` is rejected with a permission error (403), ask the instructor to add you as a collaborator.
-
-### Step 1: Clone the repository
-
-```bash
-git clone https://github.com/Big-Data-Group-A/Big_Data_Week_10_Notebook.git
-cd Big_Data_Week_10_Notebook
-```
-
-### Step 2: Create your own branch
-
-Name it `firstname-lastname` (lowercase, hyphens, no spaces). Example for Aline Uwase:
-
-```bash
-git checkout -b aline-uwase
-```
-
-### Step 3: Do the lab and add your files
-
-Create your folder and put your deliverables inside it:
-
-```bash
-mkdir -p submissions/AlineUwase
-# copy your notebook, class_dashboard.html, screenshots and model card into it
-```
-
-Only add files inside **your own** `submissions/YourName/` folder. Never edit other students' files or the lab files.
-
-### Step 4: Commit your work
-
-```bash
-git add submissions/AlineUwase
-git status                      # check that only your files are listed
-git commit -m "Week 10 submission - Aline Uwase"
-```
-
-### Step 5: Push your branch
-
-```bash
-git push -u origin aline-uwase
-```
-
-That's it, you're done. ✅
-Go to the repo on GitHub → the **branch dropdown** and confirm your branch and files appear.
-
-> 🛑 GitHub will show a yellow banner saying **"Compare & pull request"**. **Ignore it. Do not click it.**
-
-### Updating your submission (before the deadline)
-
-Made a fix? Commit and push again on the same branch:
-
-```bash
-git add submissions/AlineUwase
-git commit -m "Update Week 10 submission"
-git push
-```
-
----
-
-## ✅ Submission checklist
-
-- [ ] Notebook renamed `Week10_YourName`
-- [ ] Split sizes show 112 train / 38 test
-- [ ] Regression evaluated on the **TEST** set (MAE ≈ 3.3, R² ≈ 0.89)
-- [ ] Confusion-matrix argument written (comment, Exercise 3.2d)
-- [ ] Feature-engineering comparison done (≈ 0.62 → 0.89 → 0.88)
-- [ ] `class_dashboard.html` saved **+ screenshot** of it open in the browser
-- [ ] Model card written
-- [ ] Notebook is saved **with outputs visible** (run all cells before saving)
-- [ ] Branch pushed to GitHub; **no PR opened**
-- [ ] Submitted before the end of Week 10
-
----
-
-## 🛠️ Troubleshooting
-
-| Problem | Fix |
-|---------|-----|
-| `Permission denied` / `403` on push | You're not a collaborator yet. Ask the instructor for access. |
-| `git push` says "no upstream branch" | Use `git push -u origin your-branch-name` the first time. |
-| `Author identity unknown` on commit | Run `git config --global user.name "Your Name"` and `git config --global user.email "you@example.com"`. |
-| Pushed to `main` by mistake | Tell the instructor right away. Don't try to fix it with force-push. |
-| Large notebook/HTML refuses to push | Files must be under 100 MB. Compress screenshots if needed. |
-| Notebook built in Colab | **File → Download → Download .ipynb**, then add it to your folder. |
-
-Good luck! 🎓
+- Part 3 compares Spark totals to SQL totals with an automated check (`type_match`, `district_match`).
+- Spark runs in local mode (`local[*]`), so no cluster is needed.
